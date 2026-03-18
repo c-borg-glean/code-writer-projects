@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Why Glean for loanDepot</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+  :root {
+    --glean-purple: #6C3AED;
+    --glean-purple-dark: #5228CC;
+    --glean-blue: #3B82F6;
+    --glean-indigo: #4F46E5;
+    --ld-green: #00A651;
+    --ld-dark: #1A1A2E;
+    --surface: #FFFFFF;
+    --surface-alt: #F8FAFC;
+    --surface-card: #FFFFFF;
+    --border: #E2E8F0;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #94A3B8;
+    --red: #EF4444;
+    --amber: #F59E0B;
+    --green: #10B981;
+    --gradient-hero: linear-gradient(135deg, #0F172A 0%, #1E293B 40%, #312E81 100%);
+    --gradient-accent: linear-gradient(135deg, #6C3AED 0%, #3B82F6 100%);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+    --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -2px rgba(0,0,0,0.05);
+    --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -4px rgba(0,0,0,0.04);
+    --shadow-xl: 0 20px 25px -5px rgba(0,0,0,0.08), 0 8px 10px -6px rgba(0,0,0,0.04);
+    --radius: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--surface-alt);
+    color: var(--text-primary);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* NAV */
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    transition: box-shadow 0.3s;
+  }
+  .nav.scrolled { box-shadow: var(--shadow-md); }
+  .nav-inner {
+    max-width: 1280px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+  }
+  .nav-brand {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; font-size: 1.1rem; color: var(--text-primary);
+    text-decoration: none;
+  }
+  .nav-brand .logo-dot {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--gradient-accent);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 800; font-size: 14px;
+  }
+  .nav-links { display: flex; gap: 6px; align-items: center; }
+  .nav-links a {
+    padding: 6px 14px; border-radius: 8px;
+    font-size: 0.82rem; font-weight: 500; color: var(--text-secondary);
+    text-decoration: none; transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .nav-links a:hover { background: var(--surface-alt); color: var(--text-primary); }
+
+  /* HERO */
+  .hero {
+    background: var(--gradient-hero);
+    color: #fff;
+    padding: 140px 2rem 80px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; top: -50%; right: -20%; width: 800px; height: 800px;
+    background: radial-gradient(circle, rgba(108,58,237,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero::after {
+    content: '';
+    position: absolute; bottom: -30%; left: -10%; width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(59,130,246,0.1) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-inner {
+    max-width: 1280px; margin: 0 auto; position: relative; z-index: 1;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+    padding: 6px 16px; border-radius: 100px;
+    font-size: 0.78rem; font-weight: 500; color: rgba(255,255,255,0.85);
+    margin-bottom: 24px; backdrop-filter: blur(10px);
+  }
+  .hero h1 {
+    font-size: clamp(2.2rem, 4.5vw, 3.6rem);
+    font-weight: 800; line-height: 1.1;
+    max-width: 900px; margin-bottom: 20px;
+    letter-spacing: -0.02em;
+  }
+  .hero h1 span { color: #A78BFA; }
+  .hero-sub {
+    font-size: 1.15rem; line-height: 1.7;
+    color: rgba(255,255,255,0.7);
+    max-width: 760px; margin-bottom: 40px;
+  }
+  .hero-stats {
+    display: flex; flex-wrap: wrap; gap: 16px;
+  }
+  .hero-stat {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: var(--radius);
+    padding: 20px 28px;
+    backdrop-filter: blur(10px);
+    min-width: 180px;
+  }
+  .hero-stat-val {
+    font-size: 1.8rem; font-weight: 800;
+    background: linear-gradient(135deg, #A78BFA, #60A5FA);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 4px;
+  }
+  .hero-stat-label {
+    font-size: 0.78rem; font-weight: 500; color: rgba(255,255,255,0.55);
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+
+  /* SECTIONS */
+  .section {
+    max-width: 1280px; margin: 0 auto;
+    padding: 80px 2rem;
+  }
+  .section-header {
+    text-align: center; margin-bottom: 56px;
+  }
+  .section-label {
+    display: inline-block;
+    font-size: 0.72rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--glean-purple); background: rgba(108,58,237,0.08);
+    padding: 4px 14px; border-radius: 100px; margin-bottom: 16px;
+  }
+  .section-title {
+    font-size: clamp(1.6rem, 3vw, 2.4rem);
+    font-weight: 800; line-height: 1.15;
+    color: var(--text-primary); margin-bottom: 12px;
+    letter-spacing: -0.015em;
+  }
+  .section-desc {
+    font-size: 1.05rem; color: var(--text-secondary);
+    max-width: 640px; margin: 0 auto; line-height: 1.7;
+  }
+
+  /* CARDS */
+  .card {
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 32px;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .card:hover {
+    box-shadow: var(--shadow-lg);
+    border-color: rgba(108,58,237,0.2);
+    transform: translateY(-2px);
+  }
+
+  /* THREE WHYS */
+  .whys-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 24px;
+  }
+  .why-card { position: relative; padding-top: 40px; }
+  .why-card::before {
+    content: attr(data-num);
+    position: absolute; top: 28px; right: 28px;
+    font-size: 3.2rem; font-weight: 900;
+    color: rgba(108,58,237,0.06); line-height: 1;
+  }
+  .why-icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--gradient-accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; margin-bottom: 20px;
+  }
+  .why-card h3 {
+    font-size: 1.15rem; font-weight: 700; margin-bottom: 12px;
+    color: var(--text-primary);
+  }
+  .why-card p {
+    font-size: 0.92rem; color: var(--text-secondary); line-height: 1.7;
+  }
+
+  /* USE CASES */
+  .uc-meta-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px; margin-top: 20px;
+  }
+  .uc-meta-item {
+    background: var(--surface-alt);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+  }
+  .uc-meta-label {
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 6px;
+  }
+  .uc-meta-value {
+    font-size: 0.88rem; font-weight: 500; color: var(--text-primary);
+  }
+
+  .queries-box {
+    background: var(--surface-alt); border-radius: var(--radius);
+    padding: 24px;
+  }
+  .queries-box h4 {
+    font-size: 0.82rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 16px;
+  }
+  .query-item {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 0.88rem; color: var(--text-secondary);
+  }
+  .query-item:last-child { border-bottom: none; }
+  .query-icon { flex-shrink: 0; margin-top: 2px; }
+
+  .impact-box {
+    background: linear-gradient(135deg, rgba(16,185,129,0.04), rgba(16,185,129,0.08));
+    border: 1px solid rgba(16,185,129,0.15);
+    border-radius: var(--radius); padding: 24px;
+  }
+  .impact-box h4 {
+    font-size: 0.82rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--green); margin-bottom: 12px;
+  }
+  .impact-val {
+    font-size: 2rem; font-weight: 800; color: var(--green); margin-bottom: 8px;
+  }
+  .impact-list {
+    list-style: none; display: flex; flex-direction: column; gap: 8px;
+  }
+  .impact-list li {
+    font-size: 0.85rem; color: var(--text-secondary);
+    display: flex; gap: 8px; align-items: flex-start;
+  }
+  .impact-check { color: var(--green); font-weight: 700; flex-shrink: 0; }
+
+  .uc-detail-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+  }
+
+  /* NEEDS */
+  .needs-box {
+    background: linear-gradient(135deg, rgba(239,68,68,0.03), rgba(245,158,11,0.03));
+    border: 1px solid rgba(239,68,68,0.12);
+    border-radius: var(--radius); padding: 24px; margin-top: 20px;
+  }
+  .needs-box h4 {
+    font-size: 0.82rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--red); margin-bottom: 12px;
+  }
+  .needs-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .needs-list li {
+    font-size: 0.85rem; color: var(--text-secondary);
+    padding-left: 20px; position: relative;
+  }
+  .needs-list li::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--red); position: absolute; left: 0; top: 8px;
+  }
+
+  /* PHASE TAG */
+  .phase-tag {
+    display: inline-block; padding: 3px 10px; border-radius: 100px;
+    font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .phase-tag.p1 { background: rgba(16,185,129,0.1); color: var(--green); }
+  .phase-tag.p2 { background: rgba(59,130,246,0.1); color: var(--glean-blue); }
+
+  /* CONNECTORS */
+  .connector-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;
+  }
+  .connector-item {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 20px;
+    transition: all 0.2s;
+  }
+  .connector-item:hover { border-color: rgba(108,58,237,0.2); box-shadow: var(--shadow-sm); }
+  .connector-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: var(--surface-alt); display: flex;
+    align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .connector-name { font-weight: 600; font-size: 0.9rem; }
+  .connector-ucs { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+  .connector-status {
+    margin-left: auto; font-size: 0.7rem; font-weight: 600;
+    padding: 3px 10px; border-radius: 100px; white-space: nowrap;
+  }
+  .status-native { background: rgba(16,185,129,0.1); color: var(--green); }
+  .status-custom { background: rgba(239,68,68,0.1); color: var(--red); }
+  .status-phase2 { background: rgba(245,158,11,0.1); color: var(--amber); }
+
+  /* STAKEHOLDERS */
+  .stake-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;
+  }
+  .stake-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 24px;
+    display: flex; gap: 16px; align-items: flex-start;
+    transition: all 0.2s;
+  }
+  .stake-card:hover { border-color: rgba(108,58,237,0.2); box-shadow: var(--shadow-sm); }
+  .stake-avatar {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--gradient-accent); display: flex;
+    align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 0.85rem; flex-shrink: 0;
+  }
+  .stake-name { font-weight: 700; font-size: 0.92rem; }
+  .stake-title { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+  .stake-role {
+    font-size: 0.75rem; color: var(--glean-purple); font-weight: 600; margin-top: 6px;
+  }
+  .stake-ucs { font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; }
+
+  /* BUSINESS CASE TABLE */
+  .table-wrap { overflow-x: auto; }
+  .bc-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  .bc-table th {
+    background: var(--surface-alt); padding: 12px 20px;
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-muted);
+    text-align: left; border-bottom: 2px solid var(--border);
+  }
+  .bc-table td {
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    font-size: 0.88rem;
+  }
+  .bc-table tr:last-child td { border-bottom: none; }
+  .bc-table tr:hover td { background: rgba(108,58,237,0.02); }
+  .bc-table .total-row td {
+    font-weight: 800; font-size: 1rem;
+    border-top: 2px solid var(--text-primary);
+    background: var(--surface-alt);
+  }
+  .bc-val { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tier-badge {
+    display: inline-block; padding: 2px 10px; border-radius: 100px;
+    font-size: 0.7rem; font-weight: 600;
+  }
+  .tier-search { background: rgba(108,58,237,0.1); color: var(--glean-purple); }
+  .tier-agent { background: rgba(59,130,246,0.1); color: var(--glean-blue); }
+
+  /* OPEN ITEMS */
+  .oi-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  .oi-table th {
+    background: var(--surface-alt); padding: 10px 16px;
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-muted);
+    text-align: left; border-bottom: 2px solid var(--border);
+  }
+  .oi-table td {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    font-size: 0.84rem; vertical-align: top;
+  }
+  .priority-badge {
+    display: inline-block; padding: 2px 10px; border-radius: 100px;
+    font-size: 0.68rem; font-weight: 700;
+  }
+  .priority-p0 { background: rgba(239,68,68,0.1); color: var(--red); }
+  .priority-p1 { background: rgba(245,158,11,0.1); color: var(--amber); }
+  .priority-p2 { background: rgba(16,185,129,0.1); color: var(--green); }
+
+  /* PATH TO VALUE */
+  .path-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .path-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 32px;
+    position: relative; overflow: hidden;
+  }
+  .path-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    background: var(--gradient-accent);
+  }
+  .path-phase {
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--glean-purple); margin-bottom: 8px;
+  }
+  .path-card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 12px; }
+  .path-card p { font-size: 0.88rem; color: var(--text-secondary); line-height: 1.7; }
+  .path-meta {
+    margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
+    font-size: 0.78rem; color: var(--text-muted);
+  }
+
+  /* REFERENCE DOCS */
+  .ref-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;
+  }
+  .ref-card {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 20px;
+    text-decoration: none; color: var(--text-primary);
+    transition: all 0.2s;
+  }
+  .ref-card:hover {
+    border-color: rgba(108,58,237,0.3); box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+  }
+  .ref-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: var(--surface-alt); display: flex;
+    align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .ref-title { font-weight: 600; font-size: 0.88rem; }
+  .ref-type { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+
+  /* FOOTER */
+  .footer {
+    background: var(--ld-dark); color: rgba(255,255,255,0.5);
+    padding: 40px 2rem; text-align: center;
+    font-size: 0.82rem;
+  }
+
+  /* DS TAGS */
+  .ds-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .ds-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 100px;
+    font-size: 0.7rem; font-weight: 600;
+    background: var(--surface-alt); color: var(--text-secondary);
+    border: 1px solid var(--border);
+  }
+
+  /* ACCORDION */
+  .accordion-header {
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; padding: 20px 28px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); margin-bottom: 8px;
+    transition: all 0.2s; user-select: none;
+  }
+  .accordion-header:hover { border-color: rgba(108,58,237,0.2); }
+  .accordion-header.open {
+    border-radius: var(--radius) var(--radius) 0 0;
+    margin-bottom: 0; border-bottom: none;
+    background: rgba(108,58,237,0.03);
+  }
+  .accordion-header h3 { font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .accordion-chevron {
+    transition: transform 0.3s; font-size: 0.9rem; color: var(--text-muted);
+  }
+  .accordion-header.open .accordion-chevron { transform: rotate(180deg); }
+  .accordion-body {
+    display: none; padding: 24px 28px;
+    background: var(--surface);
+    border: 1px solid var(--border); border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    margin-bottom: 8px;
+  }
+  .accordion-body.open { display: block; }
+
+  .scroll-top {
+    position: fixed; bottom: 32px; right: 32px;
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--gradient-accent); color: #fff;
+    border: none; cursor: pointer; font-size: 1.2rem;
+    box-shadow: var(--shadow-lg);
+    display: none; align-items: center; justify-content: center;
+    transition: opacity 0.3s, transform 0.3s; z-index: 99;
+  }
+  .scroll-top.visible { display: flex; }
+  .scroll-top:hover { transform: scale(1.1); }
+
+  .full-width-section {
+    background: #fff; margin: 0 auto; max-width: 100%;
+    padding: 80px 2rem;
+  }
+  .full-width-inner { max-width: 1280px; margin: 0 auto; }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .nav-links { display: none; }
+    .hero { padding: 120px 1.5rem 60px; }
+    .hero-stats { flex-direction: column; }
+    .section { padding: 60px 1.5rem; }
+    .uc-detail-grid { grid-template-columns: 1fr; }
+    .path-grid { grid-template-columns: 1fr; }
+    .whys-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav" id="nav">
+  <div class="nav-inner">
+    <a href="#" class="nav-brand">
+      <div class="logo-dot">G</div>
+      Glean &times; loanDepot
+    </a>
+    <div class="nav-links">
+      <a href="#whys">Why Glean</a>
+      <a href="#usecases">Use Cases</a>
+      <a href="#connectors">Connectors</a>
+      <a href="#stakeholders">Stakeholders</a>
+      <a href="#business-case">Business Case</a>
+      <a href="#open-items">Open Items</a>
+      <a href="#path">Path to Value</a>
+      <a href="#references">References</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-badge">Confidential &mdash; Glean &times; loanDepot Partnership</div>
+    <h1>Why <span>Glean</span> for loanDepot</h1>
+    <p class="hero-sub">
+      Turn loanDepot's knowledge into a governed system of operational leverage &mdash; so LOs can structure loans right the first time, servicing agents can resolve calls faster, and engineering can spend time on roadmap work instead of plumbing.
+    </p>
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <div class="hero-stat-val">$84.3M</div>
+        <div class="hero-stat-label">Est. Annual Benefit</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-val">8</div>
+        <div class="hero-stat-label">Use Cases Identified</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-val">3&ndash;5 hrs</div>
+        <div class="hero-stat-label">Saved / Worker / Week</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-val">5,000+</div>
+        <div class="hero-stat-label">Employees Impacted</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- CORE PROBLEM / EDGE / FIT -->
+<section class="section" style="padding-bottom: 40px;">
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px;">
+    <div class="card" style="border-left: 4px solid var(--red);">
+      <h3 style="font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--red); margin-bottom: 12px;">Core Problem</h3>
+      <p style="font-size: 0.92rem; color: var(--text-secondary); line-height: 1.7;">
+        Too much product guideline, policy, operational, and engineering knowledge scattered across SharePoint (&ldquo;Yoda&rdquo;), Confluence, Teams, Outlook, ServiceNow, GitHub, Linear, and tribal memory &mdash; while personal ChatGPT and point AI tools create security risk and duplicated engineering effort.
+      </p>
+    </div>
+    <div class="card" style="border-left: 4px solid var(--ld-green);">
+      <h3 style="font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ld-green); margin-bottom: 12px;">loanDepot Edge</h3>
+      <p style="font-size: 0.92rem; color: var(--text-secondary); line-height: 1.7;">
+        Deep investments in bespoke AI (capital markets ingestion, agentic loan officer, doc recognition) and a mandate from leadership to build loanDepot 2.0 &mdash; a tech-enabled, leaner cost base positioned for the next rate cycle.
+      </p>
+    </div>
+    <div class="card" style="border-left: 4px solid var(--glean-purple);">
+      <h3 style="font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--glean-purple); margin-bottom: 12px;">Glean Fit</h3>
+      <p style="font-size: 0.92rem; color: var(--text-secondary); line-height: 1.7;">
+        A single, permission-aware AI front door &mdash; search, assistant, agents, and APIs &mdash; that becomes the governed context layer across all of loanDepot's existing systems, replacing shadow AI and freeing engineering from re-building ingestion/retrieval/permissions for every new use case.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- THREE WHYS -->
+<section class="section" id="whys" style="padding-top: 40px;">
+  <div class="section-header">
+    <div class="section-label">Strategic Rationale</div>
+    <h2 class="section-title">The Three Whys</h2>
+  </div>
+  <div class="whys-grid">
+    <div class="card why-card" data-num="01">
+      <div class="why-icon">&#128176;</div>
+      <h3>Profitability Through Productivity</h3>
+      <p>loanDepot is returning to durable profitability after 11 consecutive quarters of headwinds. The time LOs, servicing teams, and engineering spend hunting for answers creates drag on GOS margin, cost-to-serve, and product velocity. Glean eliminates that drag by making every knowledge worker operate like a tenured expert.</p>
+    </div>
+    <div class="card why-card" data-num="02">
+      <div class="why-icon">&#127959;</div>
+      <h3>AI Foundation, Not AI Sprawl</h3>
+      <p>Sean and team have already invested in custom RAG engines and agentic frameworks. Without a shared retrieval and permissions layer, each new use case requires re-building ingestion, retrieval, and ACL logic. Glean becomes the common work AI layer &mdash; freeing engineering for differentiated innovation.</p>
+    </div>
+    <div class="card why-card" data-num="03">
+      <div class="why-icon">&#128274;</div>
+      <h3>Security &amp; Governance First</h3>
+      <p>Following a significant security incident, loanDepot maintains a tight security posture. Personal ChatGPT/custom GPT usage has emerged as shadow IT. Glean consolidates AI usage into a governed, auditable environment with fine-grained LLM control, DLP capabilities, and permission-aware retrieval.</p>
+    </div>
+  </div>
+</section>
+
+<!-- USE CASES -->
+<section class="section" id="usecases">
+  <div class="section-header">
+    <div class="section-label">Pilot &amp; Expansion</div>
+    <h2 class="section-title">Use Cases</h2>
+    <p class="section-desc">Three Phase 1 pilot use cases validated with stakeholders, plus five Phase 2 expansion opportunities.</p>
+  </div>
+
+  <!-- UC1 -->
+  <div class="accordion-header" onclick="toggleAccordion(this)">
+    <h3>&#128218; UC1 &mdash; Product &amp; Guideline Assistant (&ldquo;Yoda&rdquo; Replacement) <span class="phase-tag p1">Phase 1</span></h3>
+    <span class="accordion-chevron">&#9660;</span>
+  </div>
+  <div class="accordion-body">
+    <p style="font-size:0.92rem;color:var(--text-secondary);margin-bottom:20px;">Replacing the existing single-threaded SharePoint search with a multi-source AI assistant for Loan Officers and Operations.</p>
+    <div class="uc-meta-grid">
+      <div class="uc-meta-item"><div class="uc-meta-label">Target Users</div><div class="uc-meta-value">Loan Officers (3,300+), Processors, Underwriters, New Hires</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Use Case Owner</div><div class="uc-meta-value">Bill Colbeck (Head of Product Mgmt)</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Use Case Sponsor</div><div class="uc-meta-value" style="color:var(--red);">NEEDED &mdash; EVP Retail Lending (Tom Fiddler)</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Key Differentiator vs. Copilot</div><div class="uc-meta-value">Multi-source answers (not just SharePoint), people data tied to regional teams/roles, identity-aware context</div></div>
+    </div>
+    <div style="margin-top:20px;"><div class="uc-meta-label">Data Sources</div>
+      <div class="ds-tags">
+        <span class="ds-tag">&#9989; SharePoint (Yoda KB)</span>
+        <span class="ds-tag">&#9989; Confluence</span>
+        <span class="ds-tag">&#9989; Teams / Outlook</span>
+        <span class="ds-tag">&#128993; LOS artifacts (Phase 2)</span>
+      </div>
+    </div>
+    <div class="uc-detail-grid" style="margin-top:24px;">
+      <div class="queries-box">
+        <h4>Example Queries</h4>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;What are the DTI limits for FHA streamline refi with credit score below 620?&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Jumbo overlay requirements for investment property in Texas&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;How did we handle the exception for the borrower with a recent short sale last quarter?&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Borrower: 720 FICO, $95K income, $420K purchase, 10% down, condo in FL &mdash; what products work and what issues should I flag?&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Updated condo approval requirements after bulletin 2024-15&rdquo;</div>
+      </div>
+      <div class="impact-box">
+        <h4>Business Impact</h4>
+        <div class="impact-val">$28.8M</div>
+        <ul class="impact-list">
+          <li><span class="impact-check">&#10003;</span> 3&ndash;5 hrs/week saved per knowledge worker</li>
+          <li><span class="impact-check">&#10003;</span> More loans per LO with fewer touches</li>
+          <li><span class="impact-check">&#10003;</span> Faster ramp for new hires (60&ndash;90 day &rarr; compressed by 20%)</li>
+          <li><span class="impact-check">&#10003;</span> Direct lift to GOS margin and cost-per-loan</li>
+        </ul>
+      </div>
+    </div>
+    <div class="needs-box">
+      <h4>What We Still Need</h4>
+      <ul class="needs-list">
+        <li>DITL session with 2&ndash;3 LOs to validate daily workflows and pain points</li>
+        <li>Confirm whether product guidelines live solely in SharePoint or also in proprietary LOS/mello systems</li>
+        <li>Identify specific guideline types that are hardest to find (overlays, bulletins, exception precedents)</li>
+        <li>Validate multi-source query scenarios beyond single SharePoint search</li>
+        <li style="color: var(--red); font-weight: 600;">Pilot Success Criteria &mdash; NEEDS DEFINITION (propose 5&ndash;10 validated queries with checkboxes)</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- UC2 -->
+  <div class="accordion-header" onclick="toggleAccordion(this)">
+    <h3>&#128222; UC2 &mdash; Servicing / Contact Center Copilot <span class="phase-tag p1">Phase 1</span></h3>
+    <span class="accordion-chevron">&#9660;</span>
+  </div>
+  <div class="accordion-body">
+    <p style="font-size:0.92rem;color:var(--text-secondary);margin-bottom:20px;">Real-time policy and script guidance for servicing agents to lower AHT, improve consistency, and reduce cost-to-serve.</p>
+    <div class="uc-meta-grid">
+      <div class="uc-meta-item"><div class="uc-meta-label">Target Users</div><div class="uc-meta-value">Servicing Agents (Tier 1 &amp; 2), Team Leads, Escalation Specialists, Loss Mit Specialists</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Use Case Owner</div><div class="uc-meta-value" style="color:var(--red);">NEEDED &mdash; Bill expanding scope; need servicing-side champion</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Use Case Sponsor</div><div class="uc-meta-value" style="color:var(--red);">NEEDED &mdash; Adam Saab (EVP, Servicing)</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Key Differentiator vs. Copilot</div><div class="uc-meta-value">Grounded answers with citations from multiple servicing systems; permission-aware</div></div>
+    </div>
+    <div style="margin-top:20px;"><div class="uc-meta-label">Data Sources</div>
+      <div class="ds-tags">
+        <span class="ds-tag">&#9989; SharePoint (scripts, policies)</span>
+        <span class="ds-tag">&#9989; Confluence</span>
+        <span class="ds-tag">&#9989; ServiceNow (KBs, tickets)</span>
+        <span class="ds-tag">&#128993; Servicing system of record (Phase 2)</span>
+        <span class="ds-tag">&#128993; Genesis call transcripts (needs validation)</span>
+      </div>
+    </div>
+    <div class="uc-detail-grid" style="margin-top:24px;">
+      <div class="queries-box">
+        <h4>Example Queries</h4>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;How do we handle X hardship scenario in Y state?&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;What is the escrow surplus refund procedure for California borrowers?&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;What are the payoff calculation steps for early mortgage payoff?&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Full history for borrower account 9034-2187 &mdash; payments, escrow status, open complaints&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;60-day delinquent borrower in CA with FHA loan &mdash; workout options in priority order?&rdquo;</div>
+      </div>
+      <div class="impact-box">
+        <h4>Business Impact</h4>
+        <div class="impact-val">$25.6M</div>
+        <ul class="impact-list">
+          <li><span class="impact-check">&#10003;</span> Lower AHT (target: reduce 45&ndash;90 sec/call across 15K+ calls/mo)</li>
+          <li><span class="impact-check">&#10003;</span> Higher first-contact resolution</li>
+          <li><span class="impact-check">&#10003;</span> Reduced new-agent ramp time</li>
+          <li><span class="impact-check">&#10003;</span> Better recapture on refis</li>
+          <li><span class="impact-check">&#10003;</span> Lower cost-to-serve</li>
+        </ul>
+      </div>
+    </div>
+    <div class="needs-box">
+      <h4>What We Still Need</h4>
+      <ul class="needs-list">
+        <li>DITL session with servicing agents and team leads</li>
+        <li>Confirm call transcript storage location and access method (Genesis)</li>
+        <li>Validate which tools agents toggle between daily (reported as 4&ndash;6 systems)</li>
+        <li>Determine Bill's expanded vision (sentiment analysis, summary, management insights) feasibility in pilot vs. Phase 2</li>
+        <li>Confirm primary location of servicing SOPs (SharePoint vs. Confluence)</li>
+        <li style="color: var(--red); font-weight: 600;">Pilot Success Criteria &mdash; NEEDS DEFINITION</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- UC3 -->
+  <div class="accordion-header" onclick="toggleAccordion(this)">
+    <h3>&#9881; UC3 &mdash; App 360 / Technology &amp; Engineering Support <span class="phase-tag p1">Phase 1</span></h3>
+    <span class="accordion-chevron">&#9660;</span>
+  </div>
+  <div class="accordion-body">
+    <p style="font-size:0.92rem;color:var(--text-secondary);margin-bottom:20px;">Unified application profile agent for engineering, platform, and IT support &mdash; combining ownership, repos, docs, tickets, and incident context.</p>
+    <div class="uc-meta-grid">
+      <div class="uc-meta-item"><div class="uc-meta-label">Target Users</div><div class="uc-meta-value">L1/L2/L3 Support Engineers, SREs, App Support (~30 people), Platform Engineering</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Use Case Owner</div><div class="uc-meta-value">Benhur Daniel (VP IT Enterprise Support) &mdash; most responsive, strong champion</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Use Case Sponsor</div><div class="uc-meta-value">Larry Kraemer (VP, Chief Architect) + Donald Small</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Key Differentiator vs. Copilot</div><div class="uc-meta-value">App 360 profile stitched across GitHub + Linear + ServiceNow + Confluence; dutyium data integration gives full dependency mapping</div></div>
+    </div>
+    <div style="margin-top:20px;"><div class="uc-meta-label">Data Sources</div>
+      <div class="ds-tags">
+        <span class="ds-tag">&#9989; GitHub (dutyium JSON files)</span>
+        <span class="ds-tag">&#9989; Linear (tickets)</span>
+        <span class="ds-tag">&#9989; Confluence (runbooks)</span>
+        <span class="ds-tag">&#9989; ServiceNow (incidents)</span>
+        <span class="ds-tag">&#9989; Azure DevOps</span>
+        <span class="ds-tag">&#128993; Teams incident channels</span>
+      </div>
+    </div>
+    <div class="uc-detail-grid" style="margin-top:24px;">
+      <div class="queries-box">
+        <h4>Example Queries</h4>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Who owns the mello pricing engine service? Show me the repo, recent PRs, and last 3 incidents.&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;mello login failures with error code EC-4401 &mdash; prior incidents and resolution steps&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Runbook for Black Knight servicing platform batch job failure on nightly payment processing&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;What dependencies does Service X have and what services were impacted by last week's outage?&rdquo;</div>
+        <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Status summary: top 5 open P1/P2 incidents, upcoming change windows this week, any projects at risk&rdquo;</div>
+      </div>
+      <div class="impact-box">
+        <h4>Business Impact</h4>
+        <div class="impact-val">$2.0M</div>
+        <ul class="impact-list">
+          <li><span class="impact-check">&#10003;</span> Reduce MTTR by 30&ndash;50%</li>
+          <li><span class="impact-check">&#10003;</span> L1 resolution rate: 55% &rarr; 75% (shift 7,200 tickets/yr)</li>
+          <li><span class="impact-check">&#10003;</span> Accelerate engineer onboarding</li>
+          <li><span class="impact-check">&#10003;</span> Free engineering capacity for roadmap vs. plumbing</li>
+        </ul>
+      </div>
+    </div>
+    <div class="needs-box">
+      <h4>What We Still Need</h4>
+      <ul class="needs-list">
+        <li>Confirm dutyium JSON files are replicated from Azure DevOps to GitHub</li>
+        <li>DITL session with Benhur's team to understand daily triage workflows</li>
+        <li>Validate whether &ldquo;release tracking&rdquo; use case can be supported in pilot</li>
+        <li>Define specific MTTR baseline to measure improvement against</li>
+        <li style="color: var(--red); font-weight: 600;">Pilot Success Criteria &mdash; NEEDS DEFINITION (MTTR reduction target + L1 rate improvement)</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- UC4 -->
+  <div class="accordion-header" onclick="toggleAccordion(this)">
+    <h3>&#128274; UC4 &mdash; Compliance / Security &amp; Oversharing Control (Glean Protect) <span class="phase-tag p2">Phase 2</span></h3>
+    <span class="accordion-chevron">&#9660;</span>
+  </div>
+  <div class="accordion-body">
+    <div class="uc-meta-grid">
+      <div class="uc-meta-item"><div class="uc-meta-label">Target Users</div><div class="uc-meta-value">CISO (Mike Brown), Compliance Officers, Legal, GRC Team</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Owner / Sponsor</div><div class="uc-meta-value">Mike Brown (CISO) &mdash; being cultivated via SHI contact; security presentation completed 3/11</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Data Sources</div><div class="uc-meta-value">SharePoint/OneDrive, Outlook, Teams, LOS exports</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Status</div><div class="uc-meta-value">Security presentation done; Protect positioned but excluded from pilot scope</div></div>
+    </div>
+    <div class="queries-box" style="margin-top:20px;">
+      <h4>Example Queries</h4>
+      <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Detect overshared PII or borrower NPI across SharePoint sites&rdquo;</div>
+      <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Find all documents with SSN patterns shared with &gt;50 users&rdquo;</div>
+    </div>
+    <div class="needs-box">
+      <h4>What We Still Need</h4>
+      <ul class="needs-list">
+        <li>Bundle Protect Plus into Sean's budget</li>
+        <li>Security team sign-off</li>
+        <li>Confirm Purview label honoring requirements</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- UC5 -->
+  <div class="accordion-header" onclick="toggleAccordion(this)">
+    <h3>&#128101; UC5 &mdash; Onboarding &amp; Change Management <span class="phase-tag p2">Phase 2</span></h3>
+    <span class="accordion-chevron">&#9660;</span>
+  </div>
+  <div class="accordion-body">
+    <div class="uc-meta-grid">
+      <div class="uc-meta-item"><div class="uc-meta-label">Target Users</div><div class="uc-meta-value">New LOs (400+/year), Processors, Servicers, Tech Hires</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Owner / Sponsor</div><div class="uc-meta-value" style="color:var(--red);">NEEDED &mdash; Janiece Guevara &amp; Lena Corbisier identified</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Est. Annual Benefit</div><div class="uc-meta-value" style="color:var(--green); font-weight:700;">$5.5M</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Impact</div><div class="uc-meta-value">20% shorter ramp in a 20%+ attrition environment</div></div>
+    </div>
+    <div class="queries-box" style="margin-top:20px;">
+      <h4>Example Queries</h4>
+      <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;I just started as an LO &mdash; what systems do I need access to and what is the typical timeline?&rdquo;</div>
+      <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;How does the draw-vs-commission structure work during my first 90 days?&rdquo;</div>
+    </div>
+  </div>
+
+  <!-- UC6 -->
+  <div class="accordion-header" onclick="toggleAccordion(this)">
+    <h3>&#9878; UC6 &mdash; Legal Workflow <span class="phase-tag p2">Phase 2</span></h3>
+    <span class="accordion-chevron">&#9660;</span>
+  </div>
+  <div class="accordion-body">
+    <div class="uc-meta-grid">
+      <div class="uc-meta-item"><div class="uc-meta-label">Target Users</div><div class="uc-meta-value">Legal team, Compliance, Exam Management</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Est. Annual Benefit</div><div class="uc-meta-value" style="color:var(--green); font-weight:700;">$1.3M</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Key Insight</div><div class="uc-meta-value">Bill's legal ops contact cited Harvey-like document analysis (Prism) as #1 most valuable feature</div></div>
+    </div>
+    <div class="queries-box" style="margin-top:20px;">
+      <h4>Example Queries</h4>
+      <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;What remediation steps did we commit to in the 2023 consent order?&rdquo;</div>
+      <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;All CFPB exam findings from 2022&ndash;2024 categorized by regulation and remediation status&rdquo;</div>
+    </div>
+  </div>
+
+  <!-- UC7 -->
+  <div class="accordion-header" onclick="toggleAccordion(this)">
+    <h3>&#128200; UC7 &mdash; Capital Markets Intelligence <span class="phase-tag p2">Phase 2</span></h3>
+    <span class="accordion-chevron">&#9660;</span>
+  </div>
+  <div class="accordion-body">
+    <div class="uc-meta-grid">
+      <div class="uc-meta-item"><div class="uc-meta-label">Target Users</div><div class="uc-meta-value">Secondary Marketing Analysts, Traders, Lock Desk</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Est. Annual Benefit</div><div class="uc-meta-value" style="color:var(--green); font-weight:700;">$3.6M</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Key Insight</div><div class="uc-meta-value">Each salability defect saved = $3,500; Sean built capital markets agent internally</div></div>
+    </div>
+    <div class="queries-box" style="margin-top:20px;">
+      <h4>Example Queries</h4>
+      <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;What are loanDepot's current overlays for cash-out refi above $500K in FL?&rdquo;</div>
+      <div class="query-item"><span class="query-icon">&#128172;</span> &ldquo;Which investors are currently buying non-QM with 12-month bank statement documentation?&rdquo;</div>
+    </div>
+  </div>
+
+  <!-- UC8 -->
+  <div class="accordion-header" onclick="toggleAccordion(this)">
+    <h3>&#128268; UC8 &mdash; Engineering Platform / Context as a Service (MCP/API) <span class="phase-tag p2">Phase 2</span></h3>
+    <span class="accordion-chevron">&#9660;</span>
+  </div>
+  <div class="accordion-body">
+    <div class="uc-meta-grid">
+      <div class="uc-meta-item"><div class="uc-meta-label">Target Users</div><div class="uc-meta-value">Sean DeJulia (Chief Innovation Officer), Engineering/AI teams</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Owner / Sponsor</div><div class="uc-meta-value">Sean DeJulia &mdash; this is his core vision for Glean</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Data Sources</div><div class="uc-meta-value">Glean APIs, MCP endpoints, Databricks</div></div>
+      <div class="uc-meta-item"><div class="uc-meta-label">Impact</div><div class="uc-meta-value">Free engineering from re-building ingestion/retrieval/permissions for each new AI use case</div></div>
+    </div>
+    <div class="needs-box">
+      <h4>What We Still Need</h4>
+      <ul class="needs-list">
+        <li>Mixed key model investigation (Sean wants to use committed OpenAI spend through Glean)</li>
+        <li>MCP integration scoping</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- CONNECTORS -->
+<section class="full-width-section" id="connectors">
+  <div class="full-width-inner">
+    <div class="section-header">
+      <div class="section-label">Infrastructure</div>
+      <h2 class="section-title">Connector Footprint</h2>
+    </div>
+    <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 16px;">Phase 1 Pilot &mdash; 6 Connectors</h3>
+    <div class="connector-grid" style="margin-bottom: 40px;">
+      <div class="connector-item"><div class="connector-icon">&#128193;</div><div><div class="connector-name">SharePoint / OneDrive</div><div class="connector-ucs">UC1, UC2, Onboarding, Compliance</div></div><div class="connector-status status-native">Native</div></div>
+      <div class="connector-item"><div class="connector-icon">&#128221;</div><div><div class="connector-name">Confluence</div><div class="connector-ucs">UC3, UC2, UC1</div></div><div class="connector-status status-native">Native</div></div>
+      <div class="connector-item"><div class="connector-icon">&#128187;</div><div><div class="connector-name">GitHub</div><div class="connector-ucs">UC3 &mdash; dutyium JSON, code repos</div></div><div class="connector-status status-native">Native</div></div>
+      <div class="connector-item"><div class="connector-icon">&#128203;</div><div><div class="connector-name">Linear</div><div class="connector-ucs">UC3 &mdash; ticket/work tracking</div></div><div class="connector-status status-native">Native</div></div>
+      <div class="connector-item"><div class="connector-icon">&#127915;</div><div><div class="connector-name">ServiceNow</div><div class="connector-ucs">UC3, UC2</div></div><div class="connector-status status-native">Native</div></div>
+      <div class="connector-item"><div class="connector-icon">&#128295;</div><div><div class="connector-name">Azure DevOps</div><div class="connector-ucs">UC3 &mdash; repos, pipeline history</div></div><div class="connector-status status-native">Native</div></div>
+    </div>
+    <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 16px;">Phase 2 &mdash; Future</h3>
+    <div class="connector-grid">
+      <div class="connector-item"><div class="connector-icon">&#128100;</div><div><div class="connector-name">Workday</div><div class="connector-ucs">Onboarding, HR self-service</div></div><div class="connector-status status-phase2">Phase 2</div></div>
+      <div class="connector-item"><div class="connector-icon">&#127968;</div><div><div class="connector-name">LOS / mello</div><div class="connector-ucs">Loan origination workflows</div></div><div class="connector-status status-custom">Custom</div></div>
+      <div class="connector-item"><div class="connector-icon">&#128202;</div><div><div class="connector-name">Databricks</div><div class="connector-ucs">Structured data, capital markets</div></div><div class="connector-status status-phase2">MCP</div></div>
+      <div class="connector-item"><div class="connector-icon">&#128222;</div><div><div class="connector-name">Call Transcript DB (Genesis)</div><div class="connector-ucs">Servicing copilot</div></div><div class="connector-status status-custom">Needs validation</div></div>
+      <div class="connector-item"><div class="connector-icon">&#128272;</div><div><div class="connector-name">Entra ID (IDP)</div><div class="connector-ucs">Identity provider</div></div><div class="connector-status status-native">Confirmed</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- STAKEHOLDERS -->
+<section class="section" id="stakeholders">
+  <div class="section-header">
+    <div class="section-label">People</div>
+    <h2 class="section-title">Key Stakeholder Map</h2>
+  </div>
+  <div class="stake-grid">
+    <div class="stake-card"><div class="stake-avatar">SD</div><div><div class="stake-name">Sean DeJulia</div><div class="stake-title">Chief Innovation Officer</div><div class="stake-role">Executive Sponsor</div><div class="stake-ucs">All &mdash; views Glean as &ldquo;Google for loanDepot&rdquo; + API/MCP context layer</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">DM</div><div><div class="stake-name">Dom Marchetti</div><div class="stake-title">Chief Digital Officer</div><div class="stake-role">Co-Sponsor</div><div class="stake-ucs">Strategic alignment, budget</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">DH</div><div><div class="stake-name">David Hayes</div><div class="stake-title">CFO</div><div class="stake-role">Executive Buyer</div><div class="stake-ucs">Budget approval &mdash; needs hard-dollar business case</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">BC</div><div><div class="stake-name">Bill Colbeck</div><div class="stake-title">Head of Product Mgmt</div><div class="stake-role">Business POC</div><div class="stake-ucs">UC1 (Yoda), UC2 (Servicing), UC7 (Capital Markets)</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">LK</div><div><div class="stake-name">Larry Kraemer</div><div class="stake-title">VP, Chief Architect</div><div class="stake-role">Technical Champion</div><div class="stake-ucs">UC3 (App 360), connector scoping</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">BD</div><div><div class="stake-name">Benhur Daniel</div><div class="stake-title">VP IT Enterprise Support</div><div class="stake-role">Champion Candidate</div><div class="stake-ucs">UC3 (App 360), IT helpdesk &mdash; most responsive</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">JA</div><div><div class="stake-name">Jorge Alonzo</div><div class="stake-title">EVP IT Operations</div><div class="stake-role">Technical Stakeholder</div><div class="stake-ucs">UC3, ServiceNow, connector setup</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">MB</div><div><div class="stake-name">Mike Brown</div><div class="stake-title">CISO</div><div class="stake-role">Security Champion</div><div class="stake-ucs">Protect / Governance &mdash; via SHI contact</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">TF</div><div><div class="stake-name">Tom Fiddler</div><div class="stake-title">Retail Lending</div><div class="stake-role">Potential Sponsor</div><div class="stake-ucs">UC1 &mdash; LO-side sponsorship</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">AS</div><div><div class="stake-name">Adam Saab</div><div class="stake-title">EVP, Servicing</div><div class="stake-role">Potential Sponsor</div><div class="stake-ucs">UC2 &mdash; servicing-side sponsorship</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">DS</div><div><div class="stake-name">Donald Small</div><div class="stake-title">IT (Gilbert, AZ)</div><div class="stake-role">Technical Participant</div><div class="stake-ucs">UC3, pilot testing</div></div></div>
+    <div class="stake-card"><div class="stake-avatar">JG</div><div><div class="stake-name">Janiece Guevara</div><div class="stake-title">Dir, Training &amp; Dev</div><div class="stake-role">Potential Sponsor</div><div class="stake-ucs">UC5 &mdash; Onboarding</div></div></div>
+  </div>
+</section>
+
+<!-- BUSINESS CASE -->
+<section class="full-width-section" id="business-case">
+  <div class="full-width-inner">
+    <div class="section-header">
+      <div class="section-label">Financial Impact</div>
+      <h2 class="section-title">Preliminary Business Case Summary</h2>
+      <p class="section-desc">Conservative methodology. Search/Assistant benefits based on observed Glean customer outcomes; Agent benefits are projected.</p>
+    </div>
+    <div class="card table-wrap" style="padding:0; overflow:hidden;">
+      <table class="bc-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Value Chain</th>
+            <th>Hero Use Case</th>
+            <th>Glean Tier</th>
+            <th style="text-align:right;">Est. Annual Benefit</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>&#127968;</td><td>Loan Origination</td><td>LO Productivity Accelerator</td><td><span class="tier-badge tier-search">Search + Assistant</span></td><td style="text-align:right;" class="bc-val">$28.8M</td></tr>
+          <tr><td>&#128260;</td><td>Loan Servicing</td><td>Retention &amp; Recapture Agent</td><td><span class="tier-badge tier-agent">Proposed Agent</span></td><td style="text-align:right;" class="bc-val">$25.6M</td></tr>
+          <tr><td>&#127919;</td><td>Sales &amp; Marketing</td><td>Lead Scoring &amp; Routing Agent</td><td><span class="tier-badge tier-agent">Proposed Agent</span></td><td style="text-align:right;" class="bc-val">$13.0M</td></tr>
+          <tr><td>&#128101;</td><td>HR &amp; Talent</td><td>LO Onboarding Accelerator</td><td><span class="tier-badge tier-agent">Proposed Agent</span></td><td style="text-align:right;" class="bc-val">$5.5M</td></tr>
+          <tr><td>&#128221;</td><td>Title &amp; Escrow</td><td>Closing Coordination Agent</td><td><span class="tier-badge tier-agent">Proposed Agent</span></td><td style="text-align:right;" class="bc-val">$3.9M</td></tr>
+          <tr><td>&#128200;</td><td>Capital Markets</td><td>Investor Eligibility Agent</td><td><span class="tier-badge tier-agent">Proposed Agent</span></td><td style="text-align:right;" class="bc-val">$3.6M</td></tr>
+          <tr><td>&#128274;</td><td>IT &amp; Security</td><td>Incident Triage Agent</td><td><span class="tier-badge tier-agent">Proposed Agent</span></td><td style="text-align:right;" class="bc-val">$2.0M</td></tr>
+          <tr><td>&#9878;</td><td>Compliance &amp; Regulatory</td><td>Reg Change Mgmt Agent</td><td><span class="tier-badge tier-agent">Proposed Agent</span></td><td style="text-align:right;" class="bc-val">$1.3M</td></tr>
+          <tr><td>&#128188;</td><td>Finance &amp; Strategy</td><td>Board Reporting Agent</td><td><span class="tier-badge tier-agent">Proposed Agent</span></td><td style="text-align:right;" class="bc-val">$0.4M</td></tr>
+          <tr class="total-row"><td></td><td colspan="3">Total Estimated Annual Benefit</td><td style="text-align:right;">$84.3M</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- OPEN ITEMS -->
+<section class="section" id="open-items">
+  <div class="section-header">
+    <div class="section-label">Action Items</div>
+    <h2 class="section-title">Open Items &amp; Gaps Summary</h2>
+  </div>
+  <div class="card table-wrap" style="padding:0; overflow:hidden;">
+    <table class="oi-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Open Item</th>
+          <th>Owner</th>
+          <th>Priority</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>Define 5&ndash;10 validated queries per use case with &ldquo;achieved / not achieved&rdquo; criteria</td><td>Chris Borg + Dan Fan</td><td><span class="priority-badge priority-p0">P0</span></td></tr>
+        <tr><td>2</td><td>Schedule DITL sessions: LOs, Servicing, Engineering</td><td>Dan Fan</td><td><span class="priority-badge priority-p0">P0</span></td></tr>
+        <tr><td>3</td><td>Identify Use Case Sponsors for each department (EVP-level sign-off)</td><td>Dan Fan + Sean</td><td><span class="priority-badge priority-p0">P0</span></td></tr>
+        <tr><td>4</td><td>Confirm dutyium JSON files are in GitHub (not just Azure DevOps)</td><td>Larry Kraemer / Benhur Daniel</td><td><span class="priority-badge priority-p1">P1</span></td></tr>
+        <tr><td>5</td><td>Validate Genesis call transcript storage and accessibility</td><td>Bill Colbeck</td><td><span class="priority-badge priority-p1">P1</span></td></tr>
+        <tr><td>6</td><td>Confirm primary location of servicing SOPs (SharePoint vs. Confluence vs. other)</td><td>Bill / Servicing team</td><td><span class="priority-badge priority-p1">P1</span></td></tr>
+        <tr><td>7</td><td>Investigate mixed key model for OpenAI committed spend</td><td>Hansel Akers / Product team</td><td><span class="priority-badge priority-p1">P1</span></td></tr>
+        <tr><td>8</td><td>Scope Prism / Harvey-like document analysis for legal use case</td><td>Chris Borg</td><td><span class="priority-badge priority-p2">P2</span></td></tr>
+        <tr><td>9</td><td>Bundle Protect Plus into Sean's budget via CISO (Mike Brown) / SHI</td><td>Dan Fan</td><td><span class="priority-badge priority-p2">P2</span></td></tr>
+        <tr><td>10</td><td>Define data look-back scope for non-Yoda sources (recommend 6 or 12 months)</td><td>Chris Borg + Bill</td><td><span class="priority-badge priority-p1">P1</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- PATH TO VALUE -->
+<section class="full-width-section" id="path">
+  <div class="full-width-inner">
+    <div class="section-header">
+      <div class="section-label">Roadmap</div>
+      <h2 class="section-title">Path to Value</h2>
+    </div>
+    <div class="path-grid">
+      <div class="path-card">
+        <div class="path-phase">Phase 1 &mdash; Pilot</div>
+        <h3>Validate &amp; Prove</h3>
+        <p>Validate the 3 core use cases: Yoda replacement, Servicing Copilot, App 360. Prove that Glean can deliver cited, permission-aware answers across multiple connected systems.</p>
+        <div class="path-meta">4 weeks &bull; &le;50 users &bull; 6 connectors</div>
+      </div>
+      <div class="path-card">
+        <div class="path-phase">Phase 2 &mdash; Production</div>
+        <h3>Scale Enterprise-Wide</h3>
+        <p>Expand to enterprise-wide search across all 5,000+ employees. Add Workday, Protect Plus, and begin agent development for highest-impact workflows.</p>
+        <div class="path-meta">Full rollout &bull; Workday &bull; Protect Plus &bull; Agent dev</div>
+      </div>
+      <div class="path-card">
+        <div class="path-phase">Phase 3 &mdash; Agentic &amp; Platform</div>
+        <h3>Deploy Purpose-Built Agents</h3>
+        <p>Deploy purpose-built agents across origination, servicing, capital markets, and compliance. Leverage MCP/APIs as the governed data layer for internal AI initiatives.</p>
+        <div class="path-meta">Agents &bull; MCP/API &bull; Governed context backbone</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- REFERENCES -->
+<section class="section" id="references">
+  <div class="section-header">
+    <div class="section-label">Resources</div>
+    <h2 class="section-title">Key Reference Documents</h2>
+  </div>
+  <div class="ref-grid">
+    <a class="ref-card" href="https://docs.google.com/document/d/1rwUVopF7DqspUExon87kDT519RfQXUoPQkQPaWCjNhs" target="_blank" rel="noopener">
+      <div class="ref-icon">&#128196;</div>
+      <div><div class="ref-title">loanDepot Strategic Overview &amp; Value Hypothesis</div><div class="ref-type">Google Doc</div></div>
+    </a>
+    <a class="ref-card" href="https://docs.google.com/document/d/1iP77nQ-VE9YPkwGn-AiILPuReLRUrA3I5qTe8wRO0_g" target="_blank" rel="noopener">
+      <div class="ref-icon">&#128196;</div>
+      <div><div class="ref-title">loanDepot High-Impact Use Cases</div><div class="ref-type">Google Doc</div></div>
+    </a>
+    <a class="ref-card" href="https://docs.google.com/spreadsheets/d/1V5qdH45XNBLbkW_T7qLW6BeAZS6zVY0x8oP9WjvQKbY" target="_blank" rel="noopener">
+      <div class="ref-icon">&#128202;</div>
+      <div><div class="ref-title">Value Framework Calculator</div><div class="ref-type">Google Sheets</div></div>
+    </a>
+    <a class="ref-card" href="https://docs.google.com/document/d/1BQYnqHpVCNYeOod2zuvzwL3Qjx4Lbakkm-VhoIZX_1A" target="_blank" rel="noopener">
+      <div class="ref-icon">&#128196;</div>
+      <div><div class="ref-title">PoC Plan</div><div class="ref-type">Google Doc</div></div>
+    </a>
+    <a class="ref-card" href="https://docs.google.com/presentation/d/17dwypGzn1Dj_f-caCywH040PbKPhIoKqHyHK8Uv9Q58" target="_blank" rel="noopener">
+      <div class="ref-icon">&#128202;</div>
+      <div><div class="ref-title">Partnership / PoC Deck</div><div class="ref-type">Google Slides</div></div>
+    </a>
+    <a class="ref-card" href="https://docs.google.com/document/d/1G1yEfelKV6WNRLdIctx1zKwNGM12zHwSJ4FfElFKsAE" target="_blank" rel="noopener">
+      <div class="ref-icon">&#127916;</div>
+      <div><div class="ref-title">Quick Live Videos</div><div class="ref-type">Google Doc</div></div>
+    </a>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <p>Confidential &mdash; Prepared for loanDepot &times; Glean partnership. All assumptions use loanDepot-specific data from 10-K filings and industry benchmarks.</p>
+</footer>
+
+<!-- SCROLL TO TOP -->
+<button class="scroll-top" id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">&#8593;</button>
+
+<script>
+  // Nav scroll effect
+  window.addEventListener('scroll', function() {
+    document.getElementById('nav').classList.toggle('scrolled', window.scrollY > 10);
+    document.getElementById('scrollTop').classList.toggle('visible', window.scrollY > 400);
+  });
+
+  // Smooth scroll for nav links
+  document.querySelectorAll('.nav-links a').forEach(function(a) {
+    a.addEventListener('click', function(e) {
+      e.preventDefault();
+      var target = document.querySelector(this.getAttribute('href'));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+
+  // Accordion toggle
+  function toggleAccordion(header) {
+    var body = header.nextElementSibling;
+    var isOpen = header.classList.contains('open');
+
+    header.classList.toggle('open');
+    body.classList.toggle('open');
+  }
+</script>
+
+</body>
+</html>
